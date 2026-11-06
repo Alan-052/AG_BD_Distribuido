@@ -1,3 +1,4 @@
+<<<<<<< HEAD
 # AG distribuido para el TSP (30 ciudades)
 
 ## Instalación
@@ -15,3 +16,6 @@ Edita `src/config/db_config.py` con la IP del nodo maestro y las credenciales de
 - `src/infrastructure/`  MySQL, MPI y RMI
 - `src/presentation/`  GUI (tkinter) y controlador
 - `src/config/`  configuración de la BD
+=======
+# proyecto_distribuidos
+>>>>>>> 4e3cbfadca21a3c5c74171c01dbf1dd04305cfe7
