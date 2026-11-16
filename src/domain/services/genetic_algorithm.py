@@ -22,7 +22,6 @@ class GeneticAlgorithm:
         if seed is not None:
             random.seed(seed)
 
-    # ---------- población ----------
     def initial_population(self) -> List[Individual]:
         pop = [Individual.random(self.n_cities) for _ in range(self.population_size)]
         self.evaluate_population(pop)
@@ -32,9 +31,7 @@ class GeneticAlgorithm:
         for ind in population:
             ind.evaluate(self.matrix)
 
-    # ---------- selección ----------
     def roulette_selection(self, population: List[Individual]) -> Individual:
-        """Ruleta con aptitud = 1 / distancia total (menor distancia => mayor aptitud)."""
         fitnesses = [ind.fitness for ind in population]
         r = random.uniform(0, sum(fitnesses))
         acum = 0.0
@@ -44,7 +41,6 @@ class GeneticAlgorithm:
                 return ind
         return population[-1]
 
-    # ---------- cruce (Order Crossover, sin ciudades repetidas) ----------
     def order_crossover(self, p1: Individual, p2: Individual) -> Tuple[Individual, Individual]:
         a, b = sorted(random.sample(range(self.n_cities), 2))
         return (Individual(self._ox_child(p1.chromosome, p2.chromosome, a, b)),
@@ -62,16 +58,15 @@ class GeneticAlgorithm:
             pos = (pos + 1) % n
         return child
 
-    # ---------- mutación (swap) ----------
     def swap_mutation(self, ind: Individual) -> None:
         if random.random() < self.mutation_prob:
             i, j = random.sample(range(self.n_cities), 2)
             ind.chromosome[i], ind.chromosome[j] = ind.chromosome[j], ind.chromosome[i]
 
-    # ---------- una generación ----------
-    def next_generation(self, population: List[Individual]) -> List[Individual]:
+    def generate_offspring(self, population: List[Individual]) -> List[Individual]:
+        """Crea la nueva generación SIN evaluar aún (para evaluarla en paralelo vía MPI)."""
         ordenada = sorted(population, key=lambda i: i.distance)
-        nueva = [i.copy() for i in ordenada[:self.elitism]]  # elitismo
+        nueva = [i.copy() for i in ordenada[:self.elitism]]
         while len(nueva) < self.population_size:
             p1 = self.roulette_selection(population)
             p2 = self.roulette_selection(population)
@@ -82,7 +77,10 @@ class GeneticAlgorithm:
             self.swap_mutation(h1)
             self.swap_mutation(h2)
             nueva.extend([h1, h2])
-        nueva = nueva[:self.population_size]
+        return nueva[:self.population_size]
+
+    def next_generation(self, population: List[Individual]) -> List[Individual]:
+        nueva = self.generate_offspring(population)
         self.evaluate_population(nueva)
         return nueva
 

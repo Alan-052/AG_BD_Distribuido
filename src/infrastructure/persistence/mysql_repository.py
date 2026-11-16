@@ -15,16 +15,15 @@ class MySQLRepository:
         self.replica_conn = None
 
     def connect(self) -> None:
-        # 1. Escrituras obligatorias al Master (.25)
         self.source_conn = mysql.connector.connect(
             host=self.config.master_host,
             port=self.config.port,
             user=self.config.user,
             password=self.config.password,
-            database=self.config.database
+            database=self.config.database,
+            connection_timeout=3
         )
 
-        # 2. Elegir una Réplica al azar de la granja (.26, .27 o .28) para las lecturas
         chosen_replica = random.choice(self.config.replica_hosts)
         try:
             self.replica_conn = mysql.connector.connect(
@@ -32,14 +31,13 @@ class MySQLRepository:
                 port=self.config.port,
                 user=self.config.user,
                 password=self.config.password,
-                database=self.config.database
+                database=self.config.database,
+                connection_timeout=3
             )
         except Exception:
-            # Fallback al Master si ninguna réplica responde
             self.replica_conn = self.source_conn
 
     def save_statistics(self, stats: GenerationStatistics) -> None:
-        """Los INSERT van directito al Master (.25)."""
         cur = self.source_conn.cursor()
         cur.execute(
             f"INSERT INTO {self.TABLE} (mejor_aptitud, peor_aptitud, promedio, desv_estandar) "
@@ -48,8 +46,24 @@ class MySQLRepository:
         self.source_conn.commit()
         cur.close()
 
+    def save_many(self, stats_list: List[GenerationStatistics]) -> None:
+        """Inserta todas las generaciones en un solo lote y hace un único commit."""
+        if not stats_list:
+            return
+        cur = self.source_conn.cursor()
+        data = [
+            (s.mejor_aptitud, s.peor_aptitud, s.promedio, s.desv_estandar)
+            for s in stats_list
+        ]
+        cur.executemany(
+            f"INSERT INTO {self.TABLE} (mejor_aptitud, peor_aptitud, promedio, desv_estandar) "
+            "VALUES (%s, %s, %s, %s)",
+            data
+        )
+        self.source_conn.commit()
+        cur.close()
+
     def get_best_historical(self) -> Optional[Tuple]:
-        """Los SELECT consultan la réplica que nos tocó al azar."""
         cur = self.replica_conn.cursor()
         cur.execute(
             f"SELECT generacion, mejor_aptitud, peor_aptitud, promedio, desv_estandar "
