@@ -1,6 +1,5 @@
-"""Conexión a MySQL e inserciones en la tabla 'estadisticas'."""
+import random
 from typing import List, Optional, Tuple
-
 import mysql.connector
 
 from src.config.db_config import DBConfig, DB_CONFIG
@@ -12,44 +11,46 @@ class MySQLRepository:
 
     def __init__(self, config: DBConfig = DB_CONFIG):
         self.config = config
-        self._conn = None
+        self.source_conn = None
+        self.replica_conn = None
 
     def connect(self) -> None:
-        # Se conecta primero sin base de datos para poder crearla si no existe
-        conn = mysql.connector.connect(
-            host=self.config.host, port=self.config.port,
-            user=self.config.user, password=self.config.password)
-        cur = conn.cursor()
-        cur.execute(f"CREATE DATABASE IF NOT EXISTS {self.config.database}")
-        conn.database = self.config.database
-        cur.execute(f"""
-            CREATE TABLE IF NOT EXISTS {self.TABLE} (
-                generacion    INT AUTO_INCREMENT PRIMARY KEY,
-                mejor_aptitud DOUBLE,
-                peor_aptitud  DOUBLE,
-                promedio      DOUBLE,
-                desv_estandar DOUBLE
-            )""")
-        conn.commit()
-        cur.close()
-        self._conn = conn
+        # 1. Escrituras obligatorias al Master (.25)
+        self.source_conn = mysql.connector.connect(
+            host=self.config.master_host,
+            port=self.config.port,
+            user=self.config.user,
+            password=self.config.password,
+            database=self.config.database
+        )
+
+        # 2. Elegir una Réplica al azar de la granja (.26, .27 o .28) para las lecturas
+        chosen_replica = random.choice(self.config.replica_hosts)
+        try:
+            self.replica_conn = mysql.connector.connect(
+                host=chosen_replica,
+                port=self.config.port,
+                user=self.config.user,
+                password=self.config.password,
+                database=self.config.database
+            )
+        except Exception:
+            # Fallback al Master si ninguna réplica responde
+            self.replica_conn = self.source_conn
 
     def save_statistics(self, stats: GenerationStatistics) -> None:
-        cur = self._conn.cursor()
+        """Los INSERT van directito al Master (.25)."""
+        cur = self.source_conn.cursor()
         cur.execute(
             f"INSERT INTO {self.TABLE} (mejor_aptitud, peor_aptitud, promedio, desv_estandar) "
             "VALUES (%s, %s, %s, %s)",
             (stats.mejor_aptitud, stats.peor_aptitud, stats.promedio, stats.desv_estandar))
-        self._conn.commit()
+        self.source_conn.commit()
         cur.close()
 
-    def save_many(self, stats_list: List[GenerationStatistics]) -> None:
-        for s in stats_list:
-            self.save_statistics(s)
-
     def get_best_historical(self) -> Optional[Tuple]:
-        """Registro con la mejor aptitud (menor distancia) de todo el historial."""
-        cur = self._conn.cursor()
+        """Los SELECT consultan la réplica que nos tocó al azar."""
+        cur = self.replica_conn.cursor()
         cur.execute(
             f"SELECT generacion, mejor_aptitud, peor_aptitud, promedio, desv_estandar "
             f"FROM {self.TABLE} ORDER BY mejor_aptitud ASC LIMIT 1")
@@ -58,6 +59,7 @@ class MySQLRepository:
         return row
 
     def close(self) -> None:
-        if self._conn is not None:
-            self._conn.close()
-            self._conn = None
+        if self.source_conn and self.source_conn.is_connected():
+            self.source_conn.close()
+        if self.replica_conn and self.replica_conn.is_connected() and self.replica_conn != self.source_conn:
+            self.replica_conn.close()
