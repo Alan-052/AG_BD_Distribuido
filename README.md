@@ -1,21 +1,32 @@
-<<<<<<< HEAD
-# AG distribuido para el TSP (30 ciudades)
+# AG Distribuido para TSP (MPI + MySQL + Tkinter)
 
-## Instalación
-    pip install -r requirements.txt
+Implementación de un **Algoritmo Genético distribuido para el Problema del Agente Viajero (TSP, 30 ciudades)** con interfaz gráfica en Tkinter, evaluación paralela mediante **MPI (`mpi4py`)** y persistencia/lectura en un clúster **MySQL** con esquema Master–Réplicas.
 
-## Configuración
-Edita `src/config/db_config.py` con la IP del nodo maestro y las credenciales de MySQL.
+> **Contexto académico y autoría:** Proyecto desarrollado en equipo para prácticas de sistemas distribuidos / computación paralela. Esta versión pública sanitiza direcciones IP y credenciales del entorno de laboratorio.
 
-## Ejecución (desde la carpeta `proyecto/`)
-    python -m src.main
+## Arquitectura y flujo
 
-## Estructura
-- `resources/`  matriz de distancias (txt)
-- `src/domain/`  modelos y lógica del AG (sin dependencias de red ni GUI)
-- `src/infrastructure/`  MySQL, MPI y RMI
-- `src/presentation/`  GUI (tkinter) y controlador
-- `src/config/`  configuración de la BD
-=======
-# proyecto_distribuidos
->>>>>>> 4e3cbfadca21a3c5c74171c01dbf1dd04305cfe7
+- **Interfaz (`MainWindow`):** captura hiperparámetros (población, recombinación, mutación, generaciones), estado de selección de nodos/núcleos desde `CLUSTER_NODES` y muestra la tabla de estadísticas en tiempo real.
+- **Motor MPI (`src/mpi_runner.py`):**
+  1. **Broadcast:** Rank 0 difunde parámetros y matriz de distancias a todos los rangos.
+  2. **Scatter / Gather:** a partir de la generación 2 (cuando `size > 1`), el maestro genera descendencia, la divide en bloques y cada rango evalúa su subpoblación localmente antes de reunir resultados.
+  3. **Eventos JSON por `stdout`:** emite líneas `step` por generación y `done` al finalizar (con historial, mejor ruta, tiempo transcurrido y registro histórico).
+- **Persistencia (`MySQLRepository`):** escrituras (`INSERT`) dirigidas al nodo maestro y consultas históricas (`SELECT`) configurables vía `DBConfig`.
+
+## Estructura principal
+
+├── resources/
+│   └── matriz_distancias.txt
+├── src/
+│   ├── config/
+│   │   ├── cluster_config.py
+│   │   └── db_config.py
+│   ├── domain/
+│   │   ├── models/
+│   │   └── services/
+│   ├── infrastructure/
+│   │   ├── distributed/
+│   │   └── persistence/
+│   ├── main.py
+│   └── mpi_runner.py
+└── requirements.txt
