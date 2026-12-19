@@ -12,8 +12,8 @@ class NodeSpec:
 
 
 CLUSTER_NODES: List[NodeSpec] = [
-    NodeSpec(name="Nodo 1 (Maestro)", ip="CLUSTER_MASTER_IP", is_master=True, default_cores=2),
-    NodeSpec(name="Nodo 2",           ip="CLUSTER_NODES_FILE", is_master=False, default_cores=2),
-    NodeSpec(name="Nodo 3",           ip="CLUSTER_NODES_FILE", is_master=False, default_cores=2),
-    NodeSpec(name="Nodo 4",           ip="CLUSTER_NODES_FILE", is_master=False, default_cores=2),
+    NodeSpec(name="Nodo 1 (Maestro)", ip="MASTER_HOST",   is_master=True,  default_cores=2),
+    NodeSpec(name="Nodo 2",           ip="WORKER_HOST_1", is_master=False, default_cores=2),
+    NodeSpec(name="Nodo 3",           ip="WORKER_HOST_2", is_master=False, default_cores=2),
+    NodeSpec(name="Nodo 4",           ip="WORKER_HOST_3", is_master=False, default_cores=2),
 ]
