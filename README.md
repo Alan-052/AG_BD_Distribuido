@@ -57,3 +57,7 @@ La selección o habilitación efectiva de nodos en tiempo de ejecución depende 
 @Hector-Ruben: configuración de MySQL en los nodos réplica/esclavo.
 
 @BertNE999: diseño inicial del algoritmo genético y primera versión del programa.
+
+## Vista previa
+
+![Interfaz y gráfica de convergencia del AG distribuido](docs/gui-results.png)
