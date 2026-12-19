@@ -5,20 +5,18 @@ from typing import List
 
 @dataclass
 class DBConfig:
-    master_host: str = "192.168.3.25"  # Para escrituras (INSERT)
-    #master_host: str = "127.0.0.1"  # Individual
+    master_host: str = "CLUSTER_MASTER_IP"  # Para escrituras (INSERT)
+    #master_host: str = "CLUSTER_NODES"  # Individual
     replica_hosts: List[str] = None     # Para lecturas (SELECT)
     port: int = 3306
-    user: str = "usuario_replicacion"
-    password: str = "contraseña"
-    database: str = "base_de_datos_replicacion"
+    user: str = "REP_USER" #usuario de la rep
+    password: str = "una contraseña" #una contraseña secreta
+    database: str = "base_de_datos_replicacion_nombre" #nombre de la BD
 
     def __post_init__(self):
         if self.replica_hosts is None:
             self.replica_hosts = [
-                "192.168.3.26",
-                "192.168.3.27",
-                "192.168.3.28"
+                "CLUSTER_NODES",
             ]
 
 
